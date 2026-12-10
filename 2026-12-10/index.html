@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onigokko coding session</title>
+<meta name="claude:search" content="A lightly edited record of one Claude Code working session on a small command-line tool that annotates YouTube link lists. It reads like a chat log: messages, commands Claude ran, file edits shown as red and green diffs, and a bar chart comparing how often to save progress. Also: transcript, dev log, coding session write-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a friendly, readable record of one coding session
+   IDEA the editor's chat panel, cleaned up and printed: messages, tool rows, coloured diffs
+   PICTURE a route strip of the session's five stops with a big readout each; later a bar chart of lookups lost per save interval
+   COLOUR steel #d5dbe0 band, white ground, black ink, alarm red #e8251a accent; night #16191c
+   TYPE Inter Tight 600 for titles and readouts, Inter for text, system mono for code
+   LAYOUT title and intro across the steel band with the route strip full width beneath; one reading column below; the route turns vertical on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#101315,#e8ebee);--muted:light-dark(#4a535c,#a6b0ba);--steel:light-dark(#d5dbe0,#22282e);--panel:light-dark(#eef1f3,#1e2328);--line:light-dark(#c4cbd2,#353c43);--red:light-dark(#e8251a,#ff5b50);--add:light-dark(#e2f3e5,#163020);--addink:light-dark(#1b6a2b,#8fdca2);--del:light-dark(#fde5e2,#3b1d1a);--delink:light-dark(#a3160e,#ff9d95);--ok:light-dark(#2f9e44,#5cc276)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.top{background:var(--steel)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:600 clamp(34px,5.2vw,52px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+.lede{max-width:66ch;margin:0;font-size:17px}
+.how{max-width:66ch;margin:10px 0 0;font-size:14px;color:var(--muted)}
+.route{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:clamp(28px,4vw,44px)}
+.route::before{content:"";position:absolute;left:0;right:0;top:11px;height:2px;background:var(--ink)}
+.stop{position:relative;display:block;padding:40px 18px 4px 0;color:inherit;text-decoration:none}
+.stop .dot{position:absolute;top:0;left:0;width:24px;height:24px;border-radius:50%;background:var(--steel);border:3px solid var(--ink)}
+.stop.hot .dot{background:var(--red);border-color:var(--red)}
+.stop .big{display:block;font:600 clamp(26px,3.3vw,42px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.stop.hot .big{color:var(--red)}
+.stop b{display:block;margin-top:10px;font-size:16px;line-height:1.3}
+.stop .o{display:block;margin-top:4px;font-size:14px;line-height:1.4;color:var(--muted)}
+.stop:hover b,.stop:focus-visible b{text-decoration:underline}
+.stop:focus-visible{outline:2px solid var(--red);outline-offset:4px;border-radius:4px}
+.log{max-width:780px;margin:0 auto}
+h2{font:600 clamp(24px,3vw,30px)/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.015em;margin:56px 0 20px;padding-top:20px;border-top:2px solid var(--ink);text-wrap:balance}
+.log>section:first-child h2{margin-top:0}
+h3{font-size:17px;margin:26px 0 8px}
+.who{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.me{background:var(--panel);border-radius:14px;padding:14px 18px;margin:22px 0 14px}
+.me p{margin:0 0 10px}
+.me p:last-child{margin-bottom:0}
+.me img{display:block;max-width:100%;height:auto;border-radius:8px;margin:4px 0 12px}
+.claude{margin:14px 0 8px}
+.claude p,.claude ul,.claude ol{margin:0 0 12px}
+.claude li{margin-bottom:6px}
+code{font:.9em ui-monospace,Consolas,"Cascadia Mono",monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:0 0 12px;padding:10px 12px;background:var(--panel);border-radius:8px;font:13px/1.5 ui-monospace,Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto}
+pre code{background:none;padding:0;font-size:inherit}
+.tool{border:1px solid var(--line);border-radius:10px;margin:8px 0;font-size:14px;background:var(--bg)}
+.tool summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;cursor:pointer;list-style:none;min-height:40px}
+.tool summary::-webkit-details-marker{display:none}
+.tool summary::after{content:"Show";margin-left:auto;font-size:13px;color:var(--muted)}
+.tool[open] summary::after{content:"Hide"}
+.tool summary:focus-visible{outline:2px solid var(--red);outline-offset:-2px;border-radius:10px}
+.tool i{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.tool .note{color:var(--muted)}
+.tool pre{margin:0;border-radius:0 0 10px 10px;border-top:1px solid var(--line)}
+.diff .a{display:block;background:var(--add);color:var(--addink)}
+.diff .d{display:block;background:var(--del);color:var(--delink)}
+.diff .c{display:block;color:var(--muted)}
+.scroll{overflow-x:auto;margin:0 0 14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;border-bottom:2px solid var(--ink)}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.warn{border:2px solid var(--red);border-radius:10px;padding:12px 16px}
+.chart{margin:8px 0 16px}
+.chart h4{font-size:16px;margin:0 0 4px}
+.chart .sub{font-size:14px;color:var(--muted);margin:0 0 12px}
+.rows{display:grid;grid-template-columns:8.5em minmax(0,1fr) max-content;gap:8px 12px;align-items:center}
+.rows .hd{font-size:13px;color:var(--muted);font-weight:600}
+.rows .lab{font-size:15px;white-space:nowrap}
+.rows .lab.pick{font-weight:600}
+.track{position:relative;display:flex;align-items:center;gap:8px;height:30px;background:var(--panel);border-radius:4px}
+.bar{height:100%;background:var(--ink);border-radius:4px;width:var(--w);transition:width .7s ease-out}
+.bar.red{background:var(--red)}
+.track .v{font-size:14px;white-space:nowrap;padding-right:8px}
+.track .v.in{position:absolute;right:10px;color:#fff;font-weight:600}
+.rows .t{font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.grow .bar{width:0}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+footer p{max-width:780px;margin:0 auto}
+@media(prefers-reduced-motion:reduce){.bar{transition:none}}
+@media(max-width:640px){.route{grid-template-columns:minmax(0,1fr)}.route::before{left:11px;right:auto;top:0;bottom:0;width:2px;height:auto}.stop{padding:0 0 22px 44px}.stop .dot{top:4px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.rows{grid-template-columns:minmax(0,1fr) max-content}.rows .lab{grid-column:1/-1;margin-bottom:-4px}.rows .hd.l{display:none}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<h1>Onigokko coding session</h1>
+<p class="lede">One working session on 10 December 2026, building <strong>yt-dlp-onigokko</strong>: a small command-line tool that writes each video's title, channel, length and dates as comments above the YouTube links in yt-dlp's list files. "Me" is the person building it; "Claude" is Claude Code, the AI coding assistant, running inside the VS Code editor.</p>
+<p class="how">Lightly edited: private details (names, folder paths, account details) are removed and long output is shortened. Grey rows are commands Claude ran; open one to see what came back. In edits, red lines were removed and green lines added.</p>
+<nav class="route" aria-label="What happened in this session">
+<a class="stop" href="#status"><span class="dot"></span><span class="big">v0.1.0</span><b>Where things stand</b><span class="o">First release done; a stopped run loses everything</span></a>
+<a class="stop" href="#stray"><span class="dot"></span><span class="big">3 lines</span><b>Stray settings lines</b><span class="o">Removed from the global CLAUDE.md</span></a>
+<a class="stop" href="#memory"><span class="dot"></span><span class="big">7 KB</span><b>How Claude remembers</b><span class="o">A notes file, loaded at every start</span></a>
+<a class="stop" href="#archive"><span class="dot"></span><span class="big">730 days</span><b>Keeping the chats</b><span class="o">4 sessions archived; kept 2 years, not 30 days</span></a>
+<a class="stop hot" href="#saving"><span class="dot"></span><span class="big">2.6 ms</span><b>How often to save?</b><span class="o">After every URL: under 1 s per 3½-hour run</span></a>
+</nav>
+</div>
+</header>
+
+<main class="band">
+<div class="log">
+
+<section id="status">
+<h2>The first release is done, but a stopped run loses everything</h2>
+<div class="me"><span class="who">Me</span><p>where do things stand?</p></div>
+<div class="claude"><span class="who">Claude</span>
+<p>Your session notes loaded automatically this time, so the fix from last session worked: I knew all this without opening the file.</p>
+<p><strong>The first release is finished, tested, installed and on GitHub.</strong></p>
+<ul>
+<li>It's tagged <code>v0.1.0</code>. The latest commit is pushed and nothing is uncommitted.</li>
+<li>The <code>yt-dlp-onigokko</code> command works from any folder on this PC, and your brief real test went well.</li>
+<li><strong>Version plan:</strong> a few small fixes as <code>0.1.x</code>, then <code>1.0.0-beta.N</code> while you test properly, then <code>v1.0.0</code> as a public release.</li>
+</ul>
+<h3>Open items, most important first</h3>
+<ol>
+<li><strong>Stopping a run partway loses all its results.</strong> The file is only saved after every lookup finishes. If a 3½-hour run on your 266-URL list is stopped (Ctrl+C, sleep, closing the window), nothing is kept. I'd suggest saving progress every ~10 URLs, as <code>0.1.1</code>.</li>
+<li><strong>Most error messages haven't been checked</strong> against real yt-dlp output: private, removed, members-only and age-restricted videos.</li>
+<li><strong><code>SPEC.md</code> on GitHub includes some setup details from this PC.</strong> If the repo is public, you may want that section made more general.</li>
+<li><strong>Version 2 ideas:</strong> you said you had some you hadn't shared yet.</li>
+</ol>
+</div>
+</section>
+
+<section id="stray">
+<h2>Three stray lines in the global settings file pointed at files that don't exist</h2>
+<div class="me"><span class="who">Me</span><p>before that, you said before I closed the previous editor that there was one more error in one of the claude.md or session-notes.md files?</p></div>
+<details class="tool"><summary><i></i><b>Read</b> <code>~/.claude/CLAUDE.md</code><span class="note">13 lines</span></summary><pre>…
+- Read @../SESSION-NOTES.md for current state, open items and decisions.
+
+
+## Imports: @SESSION-NOTES.md is Claude Code's import syntax, and it should load the file at the start of every session. Your notes are about 7 KB, so that cost recurs each time. If it grows, switch to:
+##read SESSION-NOTES.md first</pre></details>
+<details class="tool"><summary><i></i><b>Search</b> for <code>SESSION-NOTES.md</code> in the home folder</summary><pre>No files found</pre></details>
+<div class="claude"><span class="who">Claude</span>
+<p>I can't see the previous conversation itself, only what got saved to the notes. They do flag an error, in your <strong>global</strong> <code>CLAUDE.md</code>, the instructions file that applies to every project:</p>
+<p><strong>1. One line points at a file that doesn't exist.</strong> It looks copied from the project's own <code>CLAUDE.md</code>. An <code>@</code> path is looked up relative to the file it's written in, so here <code>../</code> points at your home folder, where there's no notes file. It isn't needed anyway: the project file already loads the notes.</p>
+<p><strong>2. Two lines are my explanation pasted in, not an instruction.</strong> I read that file as rules for me, and its <code>@SESSION-NOTES.md</code> is treated as an import of another missing file.</p>
+<p>Neither breaks anything; both are just ignored. I suggest deleting them. The global file is part of your setup, so I'm asking first.</p>
+</div>
+<div class="me"><span class="who">Me</span>
+<img src="shot-1.png" alt="Screenshot of an earlier Claude reply with three points: Imports (the @SESSION-NOTES.md import loads the notes at every start; if the notes grow, switch to a plain 'read SESSION-NOTES.md first' instruction), Private versus shared (the notes file is hidden from Git, CLAUDE.md would be public), and Stale facts (keep only rules that stay true in CLAUDE.md).">
+<p>2. Yes, that was a suggestion when saving the claude.md files for the project, and the user; here is a screenshot from the other instance. I copied line 13 in case it was needed, and the line above it was a reminder what it was doing there.</p></div>
+<div class="claude"><span class="who">Claude</span>
+<p>That clears it up: those lines are a reminder you kept on purpose, not an error. The problem is just where they are. Anything in <code>CLAUDE.md</code> reaches me as an instruction, and the reminder is about this project's notes, not every project. I'd suggest:</p>
+<ol>
+<li><strong>Move the reminder into this project's <code>SESSION-NOTES.md</code></strong>, which is private to this PC and never pushed to GitHub.</li>
+<li><strong>Delete the stray lines</strong> from the global <code>CLAUDE.md</code>.</li>
+<li><strong>Update the notes</strong> to say auto-loading now works.</li>
+</ol>
+</div>
+<div class="me"><span class="who">Me</span><p>is that not a good suggestion any more?</p></div>
+<div class="claude"><span class="who">Claude</span>
+<p>Yes, it's still good. I only meant to move it, not drop it. The trade-off it describes:</p>
+<div class="scroll"><table>
+<thead><tr><th></th><th><code>@../SESSION-NOTES.md</code> (now)</th><th>"Read SESSION-NOTES.md first"</th></tr></thead>
+<tbody>
+<tr><td>When it loads</td><td>Automatically, at the start of every session</td><td>When Claude follows the instruction and opens it</td></tr>
+<tr><td>Reliability</td><td>Guaranteed</td><td>Almost always, but it depends on Claude doing it</td></tr>
+<tr><td>Cost</td><td>Takes up some working memory for the whole session</td><td>Nothing until it's read</td></tr>
+</tbody></table></div>
+<p>At about 7 KB the import costs very little, so keeping it is right for now. The switch would be worth making if the notes grew several times larger, say past 25–30 KB. That's a judgement from experience, not a documented limit.</p>
+</div>
+</section>
+
+<section id="memory">
+<h2>Claude's memory between sessions is mostly files you can read</h2>
+<div class="me"><span class="who">Me</span><p>yes, let's correct all 3 of those!</p><p>fmi, do the session/handoff files only exist/function within these specific types of coding projects? there is no similar "memory" function for other types of pages (or a central status) in the main claude software?</p></div>
+<details class="tool" open><summary><i></i><b>Edit</b> <code>SESSION-NOTES.md</code><span class="note">project notes, private</span></summary><pre class="diff"><span class="d">-**Auto-loading this file:** in the 2026-12-10 session it did *not* load</span><span class="d">-automatically. Cause: `.claude/CLAUDE.md` said `@SESSION-NOTES.md`, and</span><span class="d">-imports are looked up relative to the file that contains them … The user</span><span class="d">-is reloading VS Code to test this. …</span><span class="a">+**Auto-loading this file works.** `.claude/CLAUDE.md` imports it with</span><span class="a">+`@../SESSION-NOTES.md`. Imports are looked up relative to the file that</span><span class="a">+contains them, so the `../` is needed. Confirmed working on 2026-12-10</span><span class="a">+after a VS Code reload. …</span><span class="a">+</span><span class="a">+**If these notes get too big:** the `@` import loads this whole file at</span><span class="a">+the start of every session, so its size is a cost paid each time. At about</span><span class="a">+7 KB that's fine. If it grows a lot (roughly past 25–30 KB), replace the</span><span class="a">+import line in `.claude/CLAUDE.md` with a plain instruction such as</span><span class="a">+"Read SESSION-NOTES.md first", so Claude loads it only when needed.</span></pre></details>
+<details class="tool" open><summary><i></i><b>Edit</b> <code>~/.claude/CLAUDE.md</code><span class="note">global, every project</span></summary><pre class="diff"><span class="c"> …</span><span class="d">-</span><span class="d">-- Read @../SESSION-NOTES.md for current state, open items and decisions.</span><span class="d">-</span><span class="d">-</span><span class="d">-## Imports: @SESSION-NOTES.md is Claude Code's import syntax, and it should load the file at the start of every session. Your notes are about 7 KB, so that cost recurs each time. If it grows, switch to:</span><span class="d">-##read SESSION-NOTES.md first</span></pre></details>
+<div class="claude"><span class="who">Claude</span>
+<p>All three changes are done. As for memory outside these projects: <code>SESSION-NOTES.md</code> isn't a Claude feature. It's a habit we set up, a normal text file plus a <code>CLAUDE.md</code> line that tells me to load it. What Claude actually has built in:</p>
+<ul>
+<li><strong>Claude Code, <code>CLAUDE.md</code> files:</strong> they work in any folder you open, not just code projects. The one in your home folder's <code>.claude</code> applies everywhere.</li>
+<li><strong>Claude Code, automatic memory:</strong> each project gets a private memory folder where Claude can save short facts. We haven't used it: your notes file does that job, and it's easier for you to read and edit.</li>
+<li><strong>The Claude app, Projects:</strong> group chats and give them shared instructions and files. That's the closest thing to <code>CLAUDE.md</code> plus a notes file.</li>
+<li><strong>The Claude app, memory across chats:</strong> a setting that lets Claude remember earlier conversations. What it covers depends on your plan, so check Settings.</li>
+</ul>
+<p>There's no single place that holds status across everything, and the two kinds of memory don't see each other. For anything that matters, a file you own and can read yourself is still the most dependable option.</p>
+</div>
+</section>
+
+<section id="archive">
+<h2>Every session was already saved on the PC, but only for 30 days</h2>
+<div class="me"><span class="who">Me</span><p>One more thing first, while I still have all the relevant chat windows open since the beginning of this project;</p><p>I'd like to experiment with saving these files, perhaps along with their color formatting and images/stylizations as they appear in e.g. Claude read/edit bubble commands, for two purposes:</p><p>1. a raw document saving all these exchanges, as a reference to me for both the project, and coding/AI learning.<br>2. the basis of a document or perhaps website, perhaps in the general style of github gists or more polished wiki/documentary pages, as a history of the development process, which can include highly specific reasons and conversations which explicate features and the general process</p></div>
+<details class="tool"><summary><i></i><b>Run</b> list saved Claude Code conversation files</summary><pre>Folder          File                KB  Last changed
+home folder     session-1.jsonl    279  12/9/2026  1:17 PM
+yt-dlp-onigokko session-2.jsonl   2014  12/10/2026 1:13 AM
+yt-dlp-onigokko session-3.jsonl    475  12/10/2026 6:54 AM
+yt-dlp-onigokko session-4.jsonl    703  12/10/2026 7:26 AM</pre></details>
+<details class="tool"><summary><i></i><b>Search</b> settings for <code>cleanupPeriodDays</code></summary><pre>No matches found</pre></details>
+<div class="claude"><span class="who">Claude</span>
+<p>Good timing, but you don't need to keep those windows open. <strong>Claude Code already saves every session as a file on your PC:</strong> every message, every command and its output, every file read, and every edit as before-and-after text. That's more than you can copy out of the chat window.</p>
+<div class="scroll"><table>
+<thead><tr><th>Session</th><th class="n">Size</th><th>Last changed</th><th>Probably</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="n">279 KB</td><td>Dec 9, 1:17 PM</td><td>Started from the home folder; perhaps the planning</td></tr>
+<tr><td>2</td><td class="n">2 MB</td><td>Dec 10, 1:13 AM</td><td>The main build session</td></tr>
+<tr><td>3</td><td class="n">475 KB</td><td>Dec 10, 6:54 AM</td><td>A later session</td></tr>
+<tr><td>4</td><td class="n">703 KB</td><td>Dec 10, 7:26 AM</td><td>Likely this one</td></tr>
+</tbody></table></div>
+<p>The colours and boxes aren't stored; VS Code draws them when it shows the chat. But the data is all there (an edit is saved as "old text → new text"), so a small script can redraw it as a styled web page, screenshots included.</p>
+<p class="warn"><strong>One urgent thing:</strong> by default Claude Code deletes session files older than 30 days, and your settings don't change that. The Dec 9 file would be gone around 8 January.</p>
+<ol>
+<li><strong>Now:</strong> copy the raw files into a private archive. That covers purpose 1 even before any nice formatting exists.</li>
+<li><strong>Optionally:</strong> keep sessions longer, with a setting called <code>cleanupPeriodDays</code>.</li>
+<li><strong>Next:</strong> a converter script that turns each session into a readable page.</li>
+<li><strong>Later:</strong> the history site, edited and checked for private details first. The raw files hold your email address, folder paths and Claude's background instructions.</li>
+</ol>
+</div>
+<div class="me"><span class="who">Me</span><p>yes, raise the limit to a year (or actually 2y, if that is an option)</p><p>And let's be a bit more descriptive, maybe a session-history folder</p></div>
+<details class="tool" open><summary><i></i><b>Edit</b> <code>~/.claude/settings.json</code></summary><pre class="diff"><span class="c"> {</span><span class="a">+  "cleanupPeriodDays": 730,</span><span class="c">   "modelSettings": {</span><span class="c"> …</span></pre></details>
+<details class="tool"><summary><i></i><b>Run</b> check the settings file, create the archive folder, copy the session files</summary><pre>settings.json is valid JSON
+
+session-1.jsonl    279 KB   0 embedded images
+session-2.jsonl   2014 KB   0 embedded images
+session-3.jsonl    475 KB   0 embedded images
+session-4.jsonl   1089 KB   2 embedded images</pre></details>
+<div class="claude"><span class="who">Claude</span>
+<ul>
+<li><strong>Sessions are now kept for 2 years:</strong> <code>"cleanupPeriodDays": 730</code> in your user settings, and the file is still valid.</li>
+<li><strong>The raw session files are copied</strong> into a <code>yt-dlp-onigokko-session-history</code> folder. They're copies; the originals are untouched. Your pasted screenshots are stored inside the files, so they're kept too.</li>
+<li>This session's file keeps growing, so I'll copy it again at the end. The folder isn't connected to GitHub, so nothing in it is public.</li>
+</ul>
+</div>
+<div class="me"><span class="who">Me</span><p>let's go back to the progress saving, which I had a question about before proceding</p></div>
+<div class="claude"><span class="who">Claude</span>
+<p>Sure. As a reminder: <strong>now</strong>, the tool keeps all results in memory and writes the file once, after the last lookup, so a stopped run writes nothing. <strong>My suggestion</strong> was to save every ~10 URLs. Running it again skips everything already annotated, so it would pick up where it stopped. What did you want to ask?</p>
+</div>
+<div class="me"><span class="who">Me</span><p>oh, and did the session copy from the main claude instance as well, or just visual studio code?</p></div>
+<details class="tool"><summary><i></i><b>Run</b> check which Claude app each saved session came from</summary><pre>session-1: claude-vscode
+session-2: claude-vscode
+session-3: claude-vscode
+session-4: claude-vscode</pre></details>
+<div class="claude"><span class="who">Claude</span>
+<p>Just VS Code: all four files came from the VS Code extension. Chats in the main Claude app are stored on Anthropic's servers, not on your PC. To get a copy, use <strong>Settings → Privacy → Export data</strong> in the app; it emails you a download link. (I'm going from memory on the menu names, so they may differ slightly.) The export is structured data too, so the converter script could probably handle it.</p>
+</div>
+</section>
+
+<section id="saving">
+<h2>Saving after every URL is practically free</h2>
+<div class="me"><span class="who">Me</span>
+<img src="shot-2.png" alt="Screenshot of a written-out question: saving after every single URL fetch would practically eliminate data loss; how inefficient would that be for write speed, download speed, RAM and CPU; can we compute the behaviour for saving every field, every URL, every 2, 5, 10 or 20 URLs; and is there anything to improve in the code while it's still simple?">
+<p>I was wondering if there was an opportunity for optimization, either in codebase or saving algorithm.</p><p>This is the (somewhat verbose) question/example as I wrote it out earlier.</p></div>
+<details class="tool"><summary><i></i><b>Read</b> <code>src/fileio.ts</code>, <code>src/cli.ts</code>, <code>src/annotate.ts</code></summary><pre>fileio.ts    writeTextFileSafely(): copy to .bak, write a temp file, swap it in, remove .bak
+cli.ts       processFile(): run every lookup, then save once at the end
+annotate.ts  annotateLines(): fetch all URLs first, then build the new file</pre></details>
+<details class="tool"><summary><i></i><b>Write</b> <code>bench-save.mjs</code><span class="note">a timing script, shortened</span></summary><pre><code>// Times one "save" with the tool's real code: rebuild the lines, then write safely.
+for (const n of [266, 1000, 5000, 20000]) {
+  const lines = makeList(n);                   // n YouTube URLs with category comments
+  for (let r = 0; r &lt; 15; r++) {
+    let t = performance.now();
+    const result = await annotateLines(lines, instantFetch, "2026-12-10");
+    text = serializeText({ ...doc, lines: result.lines });
+    rebuild.push(performance.now() - t);
+
+    t = performance.now();
+    await writeTextFileSafely(file, text);
+    save.push(performance.now() - t);
+  }
+  // print the median of each
+}</code></pre></details>
+<details class="tool" open><summary><i></i><b>Run</b> time how long one save takes on this PC</summary><pre>URLs   file KB  rebuild ms  save ms  total ms
+266         53        0.59     2.04      2.63
+1000       200        2.10     2.55      4.65
+5000      1000       11.39     4.93     16.32
+20000     4002       47.25    11.97     59.22</pre></details>
+<div class="claude"><span class="who">Claude</span>
+<p>Thanks! The numbers make this easy: <strong>save after every URL.</strong> It costs almost nothing, so my earlier "every 10 URLs" was needlessly cautious.</p>
+<h3>What one save costs</h3>
+<p>For your 266-URL list, a save takes about <strong>2.6 milliseconds</strong>: 0.6 ms to rebuild the text and 2 ms to write it the safe way (backup, temporary file, swap). Each lookup takes about 45 seconds, almost all of it the deliberate 25–60 s pause between lookups. A save is roughly 1/17,000 of that. Even a 20,000-URL list takes only 59 ms a save.</p>
+<h3>Different save intervals, for the 266-URL list</h3>
+<figure class="chart" id="chart">
+<h4>Saving after every URL loses nothing and costs under a second per run</h4>
+<p class="sub">Finished lookups lost if a run stops, worst case, and the time spent saving over the whole run</p>
+<div class="rows grow" id="rows"></div>
+</figure>
+<p>Any lookup in progress when the run stops is lost whatever the interval, but that's a single URL.</p>
+<h3>The specific worries</h3>
+<ul>
+<li><strong>"Every field":</strong> yt-dlp returns the title, channel, duration and date together in one answer. There's never a moment with only some of them, so "every field" is the same as "every URL".</li>
+<li><strong>Download speed:</strong> saving doesn't touch the internet, and nothing is downloaded twice. Each URL is looked up exactly once.</li>
+<li><strong>CPU and RAM:</strong> the whole file is already in memory (53 KB). Rebuilding it takes under a millisecond.</li>
+<li><strong>Juggling processes:</strong> there's nothing to juggle. The tool does one thing at a time, and the save happens in the gap between lookups.</li>
+<li><strong>Disk wear:</strong> about 28 MB written per run. A drive is built to handle hundreds of terabytes.</li>
+</ul>
+<h3>When batching does matter</h3>
+<p>Batching pays off when each item is fast, say thousands of records a second; then the saves would cost more than the work. The rule of thumb is to compare the cost of one save with the cost of one unit of work. Here the work is deliberately slow, so the save is a rounding error.</p>
+<p>One thing not measured yet: the lists live on a network share, where each file operation is slower. Even 50 times slower would be about 35 seconds over 3½ hours, so the conclusion holds.</p>
+<h3>What to improve while the code is still simple</h3>
+<ol>
+<li><strong>Split "look up" from "build the file".</strong> The core module would report the up-to-date file text after each lookup and let the command-line part decide to save it. The core stays free of file handling, and a future visual interface can use the same report to update its display. Rebuilding the whole file each time keeps the "DUPLICATE (also on line N)" numbers correct.</li>
+<li><strong>Protect your own edits during a run.</strong> This problem exists today: the tool reads the file at the start and writes it at the end, so anything you change in that file during a long run gets overwritten. Before each save it should check that the file hasn't changed since its last save, and stop and say so if it has.</li>
+<li><strong>Later, a clean Ctrl+C.</strong> If Ctrl+C lands in a save's few milliseconds, it can leave a <code>.bak</code> file behind that blocks the next run. The chance is about 1 in 17,000; a clean stop would let the save finish first.</li>
+</ol>
+</div>
+</section>
+
+</div>
+</main>
+
+<footer class="band">
+<p>Made from one Claude Code session in VS Code, 10 December 2026. Names, folder paths, account details and session IDs are removed, long command output is shortened, and Claude's replies are lightly trimmed.</p>
+</footer>
+
+<script>
+{
+const data = [
+  { label: "Every URL", lost: 0, redo: "nothing to redo", saving: "0.7 s", pick: true },
+  { label: "Every 2", lost: 1, redo: "~45 s to redo", saving: "0.35 s" },
+  { label: "Every 5", lost: 4, redo: "~3 min to redo", saving: "0.15 s" },
+  { label: "Every 10", lost: 9, redo: "~7 min to redo", saving: "0.07 s" },
+  { label: "Every 20", lost: 19, redo: "~14 min to redo", saving: "0.04 s" },
+  { label: "Only at the end", lost: 265, redo: "~3¼ hours to redo", saving: "0.003 s", now: true }
+];
+const max = 265;
+const rows = document.getElementById("rows");
+rows.innerHTML =
+  '<span class="hd l">Save</span><span class="hd">Finished lookups lost</span><span class="hd" style="text-align:right">Saving</span>' +
+  data.map(d => {
+    const pct = d.lost === 0 ? 0 : Math.max(1.2, (d.lost / max) * 100);
+    const inside = pct > 55;
+    const value = `${d.lost} · ${d.redo}`;
+    return `<span class="lab${d.pick ? " pick" : ""}">${d.label}${d.now ? " (before)" : ""}</span>` +
+      `<span class="track"><span class="bar${d.now ? " red" : ""}" style="--w:${pct}%"></span>` +
+      `<span class="v${inside ? " in" : ""}">${value}</span></span>` +
+      `<span class="t">${d.saving}</span>`;
+  }).join("");
+requestAnimationFrame(() => requestAnimationFrame(() => rows.classList.remove("grow")));
+}
+</script>
+</body>
+</html>
